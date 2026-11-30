@@ -310,17 +310,16 @@ h1 {
 
 .dashboard-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
 .stat-card {
   background: #f0f7f4;
-  padding: 8px;
+  padding: 10px;
   border-radius: 10px;
   border: 1px solid #d9f5e9;
-  text-align: center;
 }
 
 .table-container {
@@ -328,7 +327,7 @@ h1 {
   overflow-y: auto;
   border: 1px solid #e8edef;
   border-radius: 8px;
-  max-height: 180px;
+  max-height: 200px;
 }
 
 table {
