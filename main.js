@@ -52,6 +52,7 @@ const dbKasir = getFirestore(appKasir);
 // 5. KONDISI APLIKASI
 // ==========================================
 let totalHarga = 0;
+let totalModal = 0;
 let saldoKasir = 0;
 let trxIdSekarang = "";
 let unsubscribeListener = null;
@@ -129,7 +130,7 @@ async function kurangiStokMenu() {
 }
 
 // ==========================================
-// 9. NOTIFIKASI PEMBAYARAN BERHASIL & SUARA
+// 9. NOTIFIKASI PEMBAYARAN & STRUK OTOMATIS
 // ==========================================
 async function notifikasiPembayaran(total, idTransaksi) {
   const lama = document.getElementById("notifikasi-kasir");
@@ -143,7 +144,7 @@ async function notifikasiPembayaran(total, idTransaksi) {
     <p style="margin:2px 0; font-size:13px;">Saldo Masuk:</p>
     <h2 style="margin:5px 0; color:#0b6623;">Rp. ${Number(total).toLocaleString("id-ID")}</h2>
     <p style="margin:2px 0; font-size:12px;">ID: <b>${idTransaksi}</b></p>
-    <p style="margin-top:5px; font-size:12px;">Status: <b>LUNAS (Stok Terpotong)</b></p>
+    <p style="margin-top:5px; font-size:12px;">Status: <b>LUNAS (Struk Dicetak)</b></p>
   `;
   notifikasi.style.cssText = `
     position: fixed; top: 20px; left: 5%; width: 90%; box-sizing: border-box;
@@ -160,7 +161,7 @@ async function notifikasiPembayaran(total, idTransaksi) {
     const refSaldo = doc(dbKasir, "pengaturan", "saldo_kasir");
     await setDoc(refSaldo, { jumlah: saldoKasir });
   } catch (error) {
-    console.error("Gagal menyimpan saldo ke database:", error);
+    console.error("Gagal menyimpan saldo:", error);
   }
 
   document.getElementById("saldo-kasir").innerText = `Rp. ${saldoKasir.toLocaleString("id-ID")}`;
@@ -170,11 +171,59 @@ async function notifikasiPembayaran(total, idTransaksi) {
   const idSuara = ubahIdMenjadiSuara(idTransaksi);
   suaraKasir(`Pembayaran berhasil. Uang masuk sebesar ${nominalSuara} rupiah. ID transaksi ${idSuara}. Terima kasih.`);
 
+  // Tampilkan Struk Pembayaran Otomatis
+  tampilkanStruk(idTransaksi, total);
+
   setTimeout(() => { notifikasi.remove(); }, 6000);
 }
 
 // ==========================================
-// 10. DASHBOARD LAPORAN & KONTROL FILTER
+// 10. FITUR STRUK BELANJA
+// ==========================================
+function tampilkanStruk(idTrx, totalFinal) {
+  document.getElementById("struk-id").innerText = idTrx;
+  document.getElementById("struk-waktu").innerText = new Date().toLocaleString("id-ID");
+  
+  const tabelItem = document.getElementById("tabel-struk-item");
+  tabelItem.innerHTML = "";
+
+  let subtotal = 0;
+  keranjangBelanja.forEach(item => {
+    subtotal += Number(item.harga);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${item.nama}</td>
+      <td style="text-align: right;">Rp ${Number(item.harga).toLocaleString("id-ID")}</td>
+    `;
+    tabelItem.appendChild(tr);
+  });
+
+  document.getElementById("struk-subtotal").innerText = `Rp ${subtotal.toLocaleString("id-ID")}`;
+  
+  const diskonRow = document.getElementById("struk-diskon-row");
+  if (keranjangBelanja.length >= 10) {
+    const diskon = subtotal * 0.10;
+    diskonRow.classList.remove("hidden");
+    document.getElementById("struk-diskon").innerText = `-Rp ${diskon.toLocaleString("id-ID")}`;
+  } else {
+    diskonRow.classList.add("hidden");
+  }
+
+  document.getElementById("struk-total").innerText = `Rp ${Number(totalFinal).toLocaleString("id-ID")}`;
+  document.getElementById("modal-struk").classList.remove("hidden");
+}
+
+window.cetakStrukFisik = function() {
+  window.print();
+}
+
+window.tutupStruk = function() {
+  document.getElementById("modal-struk").classList.add("hidden");
+  resetKeranjang();
+}
+
+// ==========================================
+// 11. DASHBOARD LAPORAN & KEUNTUNGAN
 // ==========================================
 window.bukaDashboard = async function() {
   document.getElementById("modal-dashboard").classList.remove("hidden");
@@ -247,11 +296,13 @@ function renderTabelLaporan(dataList) {
   tbody.innerHTML = "";
 
   let totalPendapatanLunas = 0;
+  let totalKeuntunganLunas = 0;
   let jumlahTrxSukses = 0;
 
   if (dataList.length === 0) {
     tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:15px; color:#71808a;">Tidak ada transaksi ditemukan.</td></tr>`;
     document.getElementById("dash-total-pendapatan").innerText = `Rp. 0`;
+    document.getElementById("dash-total-keuntungan").innerText = `Rp. 0`;
     document.getElementById("dash-total-transaksi").innerText = 0;
     return;
   }
@@ -259,11 +310,13 @@ function renderTabelLaporan(dataList) {
   dataList.forEach((data) => {
     const idTrx = data.id;
     const total = Number(data.total || 0);
+    const modal = Number(data.modal || 0);
     const status = data.status || "takterbayar";
     const waktu = data.waktuBuat ? new Date(data.waktuBuat).toLocaleString("id-ID") : "-";
 
     if (status === "terbayar") {
       totalPendapatanLunas += total;
+      totalKeuntunganLunas += (total - modal);
       jumlahTrxSukses++;
     }
 
@@ -282,6 +335,7 @@ function renderTabelLaporan(dataList) {
   });
 
   document.getElementById("dash-total-pendapatan").innerText = `Rp. ${totalPendapatanLunas.toLocaleString("id-ID")}`;
+  document.getElementById("dash-total-keuntungan").innerText = `Rp. ${totalKeuntunganLunas.toLocaleString("id-ID")}`;
   document.getElementById("dash-total-transaksi").innerText = jumlahTrxSukses;
 }
 
@@ -295,6 +349,7 @@ window.kosongkanPendapatanDashboard = async function() {
       document.getElementById("saldo-kasir").innerText = `Rp. 0`;
       document.getElementById("total-pemasukan").innerText = `Rp. 0`;
       document.getElementById("dash-total-pendapatan").innerText = `Rp. 0`;
+      document.getElementById("dash-total-keuntungan").innerText = `Rp. 0`;
       alert("Pendapatan kasir berhasil dikosongkan.");
     } catch (error) {
       console.error("Gagal mengosongkan saldo:", error);
@@ -308,7 +363,7 @@ window.tutupDashboard = function() {
 }
 
 // ==========================================
-// 11. REALTIME MENU & CRUD
+// 12. REALTIME MENU & CRUD
 // ==========================================
 function muatMenuRealtime() {
   const menuGrid = document.getElementById("menu-grid");
@@ -333,8 +388,8 @@ function muatMenuRealtime() {
         <p>Rp${Number(item.harga).toLocaleString("id-ID")}</p>
         <p style="font-size:11px; color:#555; margin: 0 8px 4px;">Stok: <b>${item.stok}</b></p>
         <div style="display:flex; gap:4px; margin: 0 8px 6px;">
-          <button style="flex:2; padding:6px; font-size:11px; cursor:pointer; background:linear-gradient(135deg, #16ad70, #078b60); color:white; border:none; border-radius:8px; font-weight:bold;" onclick="tambahKeKeranjang('${item.nama}', ${item.harga})">+ Tambah</button>
-          <button style="flex:1; background:#f0ad4e; color:white; border:none; border-radius:8px; font-size:10px; cursor:pointer;" onclick="bukaFormEdit('${id}', '${item.nama}', ${item.harga}, ${item.stok}, '${item.gambar || ''}')">Edit</button>
+          <button style="flex:2; padding:6px; font-size:11px; cursor:pointer; background:linear-gradient(135deg, #16ad70, #078b60); color:white; border:none; border-radius:8px; font-weight:bold;" onclick="tambahKeKeranjang('${item.nama}', ${item.harga}, ${item.modal || 0})">+ Tambah</button>
+          <button style="flex:1; background:#f0ad4e; color:white; border:none; border-radius:8px; font-size:10px; cursor:pointer;" onclick="bukaFormEdit('${id}', '${item.nama}', ${item.harga}, ${item.modal || 0}, ${item.stok}, '${item.gambar || ''}')">Edit</button>
           <button style="flex:1; background:#d9534f; color:white; border:none; border-radius:8px; font-size:10px; cursor:pointer;" onclick="hapusMenu('${id}')">Hapus</button>
         </div>
       `;
@@ -348,17 +403,19 @@ window.bukaFormTambah = function() {
   document.getElementById("edit-menu-id").value = "";
   document.getElementById("input-nama").value = "";
   document.getElementById("input-harga").value = "";
+  document.getElementById("input-modal").value = "";
   document.getElementById("input-stok").value = "";
   document.getElementById("input-file-gambar").value = "";
   gambarBase64Sementara = "";
   document.getElementById("modal-menu").classList.remove("hidden");
 }
 
-window.bukaFormEdit = function(id, nama, harga, stok, gambarLama) {
+window.bukaFormEdit = function(id, nama, harga, modal, stok, gambarLama) {
   document.getElementById("modal-title").innerText = "Edit Menu";
   document.getElementById("edit-menu-id").value = id;
   document.getElementById("input-nama").value = nama;
   document.getElementById("input-harga").value = harga;
+  document.getElementById("input-modal").value = modal;
   document.getElementById("input-stok").value = stok;
   document.getElementById("input-file-gambar").value = "";
   gambarBase64Sementara = gambarLama || "";
@@ -392,20 +449,21 @@ window.simpanMenu = async function() {
   const id = document.getElementById("edit-menu-id").value;
   const nama = document.getElementById("input-nama").value;
   const harga = Number(document.getElementById("input-harga").value);
+  const modal = Number(document.getElementById("input-modal").value) || 0;
   const stok = Number(document.getElementById("input-stok").value);
   const gambar = gambarBase64Sementara || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400';
 
   if (!nama || !harga || stok < 0) {
-    alert("Mohon isi nama, harga, dan stok dengan benar!");
+    alert("Mohon isi nama, harga jual, dan stok dengan benar!");
     return;
   }
 
   try {
     if (id) {
-      await updateDoc(doc(dbMenu, "menu", id), { nama, harga, stok, gambar });
+      await updateDoc(doc(dbMenu, "menu", id), { nama, harga, modal, stok, gambar });
     } else {
       const newId = "MENU-" + Date.now();
-      await setDoc(doc(dbMenu, "menu", newId), { nama, harga, stok, gambar });
+      await setDoc(doc(dbMenu, "menu", newId), { nama, harga, modal, stok, gambar });
     }
     tutupFormModal();
   } catch (error) {
@@ -425,21 +483,49 @@ window.hapusMenu = async function(id) {
 }
 
 // ==========================================
-// 12. KERANJANG & TRANSAKSI QR
 // ==========================================
-window.tambahKeKeranjang = function(nama, harga) {
+// 13. KERANJANG, PROMO MIN 10, & QR
+// ==========================================
+window.tambahKeKeranjang = function(nama, harga, modal) {
   aktifkanSuara();
-  totalHarga += Number(harga);
-  keranjangBelanja.push({ nama, harga });
+  keranjangBelanja.push({ nama, harga, modal });
+  hitungTotalBelanja();
+};
+
+function hitungTotalBelanja() {
+  let subtotal = 0;
+  let modalTotal = 0;
+
+  keranjangBelanja.forEach(item => {
+    subtotal += Number(item.harga);
+    modalTotal += Number(item.modal);
+  });
+
+  const jumlahItem = keranjangBelanja.length;
+  let diskon = 0;
+
+  if (jumlahItem >= 10) {
+    diskon = subtotal * 0.10; 
+    document.getElementById("info-promo").innerText = `🎉 Promo Aktif: Beli ${jumlahItem} item (Diskon 10%!)`;
+  } else if (jumlahItem > 0) {
+    document.getElementById("info-promo").innerText = `🎉 Promo: Beli ${10 - jumlahItem} item lagi untuk dapat diskon 10%!`;
+  } else {
+    document.getElementById("info-promo").innerText = `🎉 Promo: Beli min. 10 item diskon 10%!`;
+  }
+
+  totalHarga = subtotal - diskon;
+  totalModal = modalTotal;
 
   document.getElementById("total-harga").innerText = `Rp. ${totalHarga.toLocaleString("id-ID")}`;
-  document.getElementById("btn-bayar").disabled = false;
-};
+  document.getElementById("btn-bayar").disabled = keranjangBelanja.length === 0;
+}
 
 window.resetKeranjang = function() {
   totalHarga = 0;
+  totalModal = 0;
   keranjangBelanja = [];
   document.getElementById("total-harga").innerText = "Rp. 0";
+  document.getElementById("info-promo").innerText = `🎉 Promo: Beli min. 10 item diskon 10%!`;
   document.getElementById("btn-bayar").disabled = true;
   document.getElementById("qr-section").classList.add("hidden");
   if (unsubscribeListener) {
@@ -477,6 +563,7 @@ window.buatTransaksiQR = async function() {
   try {
     await setDoc(refTrx, {
       total: totalHarga,
+      modal: totalModal,
       status: "takterbayar",
       waktuBuat: Date.now()
     });
