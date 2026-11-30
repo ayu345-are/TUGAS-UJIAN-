@@ -10,13 +10,13 @@ import {
   deleteDoc,
   updateDoc,
   onSnapshot,
+  getDocs,
   getDoc
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import QRCode from "https://esm.sh/qrcode@1.5.3";
 
 // ==========================================
-// 2. KONFIGURASI FIREBASE 1 (UNTUK CRUD MENU)
-// Project: rpl2528-720aa
+// 2. KONFIGURASI FIREBASE 1 (CRUD MENU)
 // ==========================================
 const firebaseConfigMenu = {
   apiKey: "AIzaSyA9Y7W9t_3MFRj4oRybnr8MuUU8IiVC1b0",
@@ -28,8 +28,7 @@ const firebaseConfigMenu = {
 };
 
 // ==========================================
-// 3. KONFIGURASI FIREBASE 2 (UNTUK KASIR & QR)
-// Project: rpl25-b6db4
+// 3. KONFIGURASI FIREBASE 2 (KASIR & QR)
 // ==========================================
 const firebaseConfigKasir = {
   apiKey: "AIzaSyA6I1Tvw61wzc6-2MVmcWXfZ17IwDYj7u4",
@@ -58,9 +57,11 @@ let trxIdSekarang = "";
 let unsubscribeListener = null;
 let suaraDiaktifkan = false;
 let gambarBase64Sementara = "";
+let keranjangBelanja = [];
+let cacheTransaksi = [];
 
 // ==========================================
-// 6. AKTIFKAN SUARA & UCAPAN
+// 6. FITUR SUARA KASIR
 // ==========================================
 function aktifkanSuara() {
   if (!("speechSynthesis" in window)) return;
@@ -70,14 +71,14 @@ function aktifkanSuara() {
 }
 
 function suaraKasir(teks) {
-  if (!("speechSynthesis" in window) || !suaraDiaktifkan) return;
+  if (!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const ucapan = new SpeechSynthesisUtterance(teks);
   const daftarSuara = window.speechSynthesis.getVoices();
   const suaraIndonesia = daftarSuara.find(voice => voice.lang.toLowerCase().startsWith("id"));
   if (suaraIndonesia) ucapan.voice = suaraIndonesia;
   ucapan.lang = "id-ID";
-  ucapan.rate = 0.75;
+  ucapan.rate = 0.80;
   ucapan.pitch = 1;
   ucapan.volume = 1;
   window.speechSynthesis.speak(ucapan);
@@ -88,7 +89,7 @@ function ubahIdMenjadiSuara(id) {
 }
 
 // ==========================================
-// 7. MEMUAT & MENYIMPAN SALDO DARI FIRESTORE
+// 7. MEMUAT & MENYIMPAN SALDO PERMANEN
 // ==========================================
 async function muatSaldoKasir() {
   try {
@@ -107,6 +108,29 @@ async function muatSaldoKasir() {
   }
 }
 
+// ==========================================
+// 8. KURANGI STOK MENU DI FIRESTORE
+// ==========================================
+async function kurangiStokMenu() {
+  try {
+    for (let item of keranjangBelanja) {
+      const querySnapshot = await getDocs(collection(dbMenu, "menu"));
+      querySnapshot.forEach(async (docSnap) => {
+        const dataMenu = docSnap.data();
+        if (dataMenu.nama.toLowerCase() === item.nama.toLowerCase()) {
+          const stokBaru = Math.max(0, Number(dataMenu.stok || 0) - 1);
+          await updateDoc(doc(dbMenu, "menu", docSnap.id), { stok: stokBaru });
+        }
+      });
+    }
+  } catch (error) {
+    console.error("Gagal mengurangi stok:", error);
+  }
+}
+
+// ==========================================
+// 9. NOTIFIKASI PEMBAYARAN BERHASIL & SUARA
+// ==========================================
 async function notifikasiPembayaran(total, idTransaksi) {
   const lama = document.getElementById("notifikasi-kasir");
   if (lama) lama.remove();
@@ -114,23 +138,23 @@ async function notifikasiPembayaran(total, idTransaksi) {
   const notifikasi = document.createElement("div");
   notifikasi.id = "notifikasi-kasir";
   notifikasi.innerHTML = `
-    <div style="font-size:40px;">✅</div>
-    <h3>PEMBAYARAN BERHASIL!</h3>
-    <p>Saldo masuk:</p>
-    <h2>Rp. ${Number(total).toLocaleString("id-ID")}</h2>
-    <p>ID Transaksi:</p>
-    <h3>${idTransaksi}</h3>
-    <p>Status: <b>LUNAS</b></p>
+    <div style="font-size:45px;">✅</div>
+    <h3 style="margin:5px 0; color:#155724;">PEMBAYARAN BERHASIL!</h3>
+    <p style="margin:2px 0; font-size:13px;">Saldo Masuk:</p>
+    <h2 style="margin:5px 0; color:#0b6623;">Rp. ${Number(total).toLocaleString("id-ID")}</h2>
+    <p style="margin:2px 0; font-size:12px;">ID: <b>${idTransaksi}</b></p>
+    <p style="margin-top:5px; font-size:12px;">Status: <b>LUNAS (Stok Terpotong)</b></p>
   `;
   notifikasi.style.cssText = `
     position: fixed; top: 20px; left: 5%; width: 90%; box-sizing: border-box;
-    background: #d4edda; color: #155724; padding: 20px; border-radius: 15px;
-    text-align: center; z-index: 99999; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-    font-family: Arial, sans-serif;
+    background: #d4edda; color: #155724; padding: 20px; border-radius: 20px;
+    text-align: center; z-index: 99999; box-shadow: 0 8px 25px rgba(0,0,0,0.25);
+    font-family: Arial, sans-serif; border: 2px solid #c3e6cb;
   `;
   document.body.appendChild(notifikasi);
 
-  // Tambah saldo dan simpan permanen ke Firestore
+  await kurangiStokMenu();
+
   saldoKasir += Number(total);
   try {
     const refSaldo = doc(dbKasir, "pengaturan", "saldo_kasir");
@@ -146,11 +170,145 @@ async function notifikasiPembayaran(total, idTransaksi) {
   const idSuara = ubahIdMenjadiSuara(idTransaksi);
   suaraKasir(`Pembayaran berhasil. Uang masuk sebesar ${nominalSuara} rupiah. ID transaksi ${idSuara}. Terima kasih.`);
 
-  setTimeout(() => { notifikasi.remove(); }, 5000);
+  setTimeout(() => { notifikasi.remove(); }, 6000);
 }
 
 // ==========================================
-// 8. REALTIME LISTENER MENU
+// 10. DASHBOARD LAPORAN & KONTROL FILTER
+// ==========================================
+window.bukaDashboard = async function() {
+  document.getElementById("modal-dashboard").classList.remove("hidden");
+  document.getElementById("filter-laporan").value = "semua";
+  document.getElementById("wrapper-input-tanggal").classList.add("hidden");
+  
+  const tbody = document.getElementById("tabel-riwayat-body");
+  tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:15px; color:#71808a;">Memuat data...</td></tr>`;
+
+  try {
+    const querySnapshot = await getDocs(collection(dbKasir, "transaksi"));
+    cacheTransaksi = [];
+
+    querySnapshot.forEach((docSnap) => {
+      cacheTransaksi.push({ id: docSnap.id, ...docSnap.data() });
+    });
+
+    renderTabelLaporan(cacheTransaksi);
+  } catch (error) {
+    console.error("Gagal mengambil data laporan:", error);
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:red; padding:15px;">Gagal memuat data dari database.</td></tr>`;
+  }
+}
+
+window.gantiFilterLaporan = function() {
+  const filterVal = document.getElementById("filter-laporan").value;
+  const wrapperTanggal = document.getElementById("wrapper-input-tanggal");
+
+  if (filterVal === "tanggal") {
+    wrapperTanggal.classList.remove("hidden");
+    if (!document.getElementById("input-filter-tanggal").value) {
+      document.getElementById("input-filter-tanggal").value = new Date().toISOString().split("T")[0];
+    }
+  } else {
+    wrapperTanggal.classList.add("hidden");
+  }
+  filterDataLaporan();
+}
+
+window.filterDataLaporan = function() {
+  const filterVal = document.getElementById("filter-laporan").value;
+  const tanggalInput = document.getElementById("input-filter-tanggal").value;
+  const sekarang = new Date();
+
+  const dataFiltered = cacheTransaksi.filter(item => {
+    if (!item.waktuBuat) return false;
+    const waktuTrx = new Date(item.waktuBuat);
+
+    if (filterVal === "hari") {
+      return waktuTrx.toDateString() === sekarang.toDateString();
+    } else if (filterVal === "minggu") {
+      const selisihHari = (sekarang - waktuTrx) / (1000 * 60 * 60 * 24);
+      return selisihHari <= 7 && selisihHari >= 0;
+    } else if (filterVal === "bulan") {
+      return (
+        waktuTrx.getMonth() === sekarang.getMonth() &&
+        waktuTrx.getFullYear() === sekarang.getFullYear()
+      );
+    } else if (filterVal === "tanggal" && tanggalInput) {
+      return waktuTrx.toISOString().split("T")[0] === tanggalInput;
+    }
+    return true; 
+  });
+
+  renderTabelLaporan(dataFiltered);
+}
+
+function renderTabelLaporan(dataList) {
+  const tbody = document.getElementById("tabel-riwayat-body");
+  tbody.innerHTML = "";
+
+  let totalPendapatanLunas = 0;
+  let jumlahTrxSukses = 0;
+
+  if (dataList.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:15px; color:#71808a;">Tidak ada transaksi ditemukan.</td></tr>`;
+    document.getElementById("dash-total-pendapatan").innerText = `Rp. 0`;
+    document.getElementById("dash-total-transaksi").innerText = 0;
+    return;
+  }
+
+  dataList.forEach((data) => {
+    const idTrx = data.id;
+    const total = Number(data.total || 0);
+    const status = data.status || "takterbayar";
+    const waktu = data.waktuBuat ? new Date(data.waktuBuat).toLocaleString("id-ID") : "-";
+
+    if (status === "terbayar") {
+      totalPendapatanLunas += total;
+      jumlahTrxSukses++;
+    }
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td style="padding:8px; border-bottom:1px solid #e8edef;"><b>${idTrx}</b></td>
+      <td style="padding:8px; border-bottom:1px solid #e8edef;">Rp ${total.toLocaleString("id-ID")}</td>
+      <td style="padding:8px; border-bottom:1px solid #e8edef;">
+        <span style="padding:2px 6px; border-radius:5px; font-size:9px; font-weight:bold; background:${status === 'terbayar' ? '#e1f8eb; color:#087747;' : '#fff5dc; color:#946400;'}">
+          ${status === 'terbayar' ? 'LUNAS' : 'PENDING'}
+        </span>
+      </td>
+      <td style="padding:8px; border-bottom:1px solid #e8edef; color:#666; font-size:10px;">${waktu}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("dash-total-pendapatan").innerText = `Rp. ${totalPendapatanLunas.toLocaleString("id-ID")}`;
+  document.getElementById("dash-total-transaksi").innerText = jumlahTrxSukses;
+}
+
+window.kosongkanPendapatanDashboard = async function() {
+  if (confirm("Apakah Anda yakin ingin mengosongkan/mereset saldo pendapatan kasir menjadi Rp. 0?")) {
+    try {
+      saldoKasir = 0;
+      const refSaldo = doc(dbKasir, "pengaturan", "saldo_kasir");
+      await setDoc(refSaldo, { jumlah: 0 });
+
+      document.getElementById("saldo-kasir").innerText = `Rp. 0`;
+      document.getElementById("total-pemasukan").innerText = `Rp. 0`;
+      document.getElementById("dash-total-pendapatan").innerText = `Rp. 0`;
+      alert("Pendapatan kasir berhasil dikosongkan.");
+    } catch (error) {
+      console.error("Gagal mengosongkan saldo:", error);
+      alert("Terjadi kesalahan saat mengosongkan pendapatan.");
+    }
+  }
+}
+
+window.tutupDashboard = function() {
+  document.getElementById("modal-dashboard").classList.add("hidden");
+}
+
+// ==========================================
+// 11. REALTIME MENU & CRUD
 // ==========================================
 function muatMenuRealtime() {
   const menuGrid = document.getElementById("menu-grid");
@@ -175,7 +333,7 @@ function muatMenuRealtime() {
         <p>Rp${Number(item.harga).toLocaleString("id-ID")}</p>
         <p style="font-size:11px; color:#555; margin: 0 8px 4px;">Stok: <b>${item.stok}</b></p>
         <div style="display:flex; gap:4px; margin: 0 8px 6px;">
-          <button style="flex:2; padding:6px; font-size:11px; cursor:pointer;" onclick="tambahKeKeranjang('${item.nama}', ${item.harga})">+ Tambah</button>
+          <button style="flex:2; padding:6px; font-size:11px; cursor:pointer; background:linear-gradient(135deg, #16ad70, #078b60); color:white; border:none; border-radius:8px; font-weight:bold;" onclick="tambahKeKeranjang('${item.nama}', ${item.harga})">+ Tambah</button>
           <button style="flex:1; background:#f0ad4e; color:white; border:none; border-radius:8px; font-size:10px; cursor:pointer;" onclick="bukaFormEdit('${id}', '${item.nama}', ${item.harga}, ${item.stok}, '${item.gambar || ''}')">Edit</button>
           <button style="flex:1; background:#d9534f; color:white; border:none; border-radius:8px; font-size:10px; cursor:pointer;" onclick="hapusMenu('${id}')">Hapus</button>
         </div>
@@ -185,9 +343,6 @@ function muatMenuRealtime() {
   });
 }
 
-// ==========================================
-// 9. FUNGSI CRUD MENU & FILE GAMBAR
-// ==========================================
 window.bukaFormTambah = function() {
   document.getElementById("modal-title").innerText = "Tambah Menu Baru";
   document.getElementById("edit-menu-id").value = "";
@@ -270,16 +425,20 @@ window.hapusMenu = async function(id) {
 }
 
 // ==========================================
-// 10. KERANJANG & TRANSAKSI QR
+// 12. KERANJANG & TRANSAKSI QR
 // ==========================================
 window.tambahKeKeranjang = function(nama, harga) {
+  aktifkanSuara();
   totalHarga += Number(harga);
+  keranjangBelanja.push({ nama, harga });
+
   document.getElementById("total-harga").innerText = `Rp. ${totalHarga.toLocaleString("id-ID")}`;
   document.getElementById("btn-bayar").disabled = false;
 };
 
 window.resetKeranjang = function() {
   totalHarga = 0;
+  keranjangBelanja = [];
   document.getElementById("total-harga").innerText = "Rp. 0";
   document.getElementById("btn-bayar").disabled = true;
   document.getElementById("qr-section").classList.add("hidden");

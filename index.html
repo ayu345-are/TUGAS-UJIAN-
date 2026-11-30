@@ -4,14 +4,18 @@
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=Edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kasir Cemerlang</title>
+  <title>Kasir Pintar</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="container">
 
-  <h1>🛒 Kasir Cemerlang</h1>
+  <!-- HEADER UTAMA -->
+  <div class="app-header">
+    <h1>🛒 Kasir Pintar</h1>
+    <button onclick="bukaDashboard()" class="btn-dashboard">📊 Dashboard</button>
+  </div>
 
   <!-- KOTAK SALDO KASIR -->
   <div class="saldo-box">
@@ -26,14 +30,15 @@
     </div>
   </div>
 
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-shrink: 0;">
-    <h3 style="margin: 0;">🍽️ Pilih Menu Favoritmu</h3>
-    <button onclick="bukaFormTambah()" class="btn-main" style="padding: 6px 12px; font-size: 12px; flex: 0; cursor: pointer;">+ Tambah Menu</button>
+  <!-- BAGIAN MENU & TOMBOL TAMBAH -->
+  <div class="menu-title-bar">
+    <h3>🍽️ Pilih Menu Favoritmu</h3>
+    <button onclick="bukaFormTambah()" class="btn-tambah-menu">+ Tambah Menu</button>
   </div>
 
-  <!-- MENU MAKANAN DAN MINUMAN (Dimuat otomatis via Firestore) -->
+  <!-- MENU MAKANAN DAN MINUMAN -->
   <div id="menu-grid" class="menu-grid">
-    <!-- Menu akan dimuat otomatis oleh JavaScript -->
+    <!-- Menu akan dimuat otomatis via Firestore -->
   </div>
 
   <!-- RINGKASAN BELANJA -->
@@ -57,27 +62,92 @@
 
 </div>
 
+<!-- MODAL DASHBOARD LAPORAN PENJUALAN -->
+<div id="modal-dashboard" class="hidden modal-overlay">
+  <div class="modal-content" style="max-width: 500px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="font-size:16px; color:#183b38; margin:0;">📊 Dashboard Laporan Penjualan</h2>
+      <button onclick="tutupDashboard()" style="background:none; border:none; font-size:20px; cursor:pointer; font-weight:bold;">&times;</button>
+    </div>
+
+    <!-- FILTER WAKTU LAPORAN & SORTIR TANGGAL -->
+    <div style="margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <label style="font-size: 11px; font-weight: bold; color: #555; width: 60px;">Filter:</label>
+        <select id="filter-laporan" onchange="gantiFilterLaporan()" class="form-input" style="margin: 0; padding: 6px; font-size: 11px;">
+          <option value="semua">Semua Waktu</option>
+          <option value="hari">Hari Ini</option>
+          <option value="minggu">7 Hari Terakhir</option>
+          <option value="bulan">Bulan Ini</option>
+          <option value="tanggal">Pilih Tanggal Tertentu</option>
+        </select>
+      </div>
+
+      <!-- Input Tanggal Spesifik -->
+      <div id="wrapper-input-tanggal" class="hidden" style="display: flex; align-items: center; gap: 8px;">
+        <label style="font-size: 11px; font-weight: bold; color: #555; width: 60px;">Tanggal:</label>
+        <input type="date" id="input-filter-tanggal" onchange="filterDataLaporan()" class="form-input" style="margin: 0; padding: 5px; font-size: 11px;">
+      </div>
+    </div>
+
+    <!-- Ringkasan Statistik -->
+    <div class="dashboard-stats">
+      <div class="stat-card">
+        <span style="font-size:11px; color:#71808a;">Total Pendapatan Lunas</span>
+        <h3 id="dash-total-pendapatan" style="font-size:15px; color:#079669; margin-top:4px;">Rp. 0</h3>
+      </div>
+      <div class="stat-card">
+        <span style="font-size:11px; color:#71808a;">Transaksi Sukses</span>
+        <h3 id="dash-total-transaksi" style="font-size:15px; color:#2185e8; margin-top:4px;">0</h3>
+      </div>
+    </div>
+
+    <h3 style="font-size:13px; margin-bottom:6px;">Riwayat Transaksi Masuk</h3>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>ID Trx</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Waktu</th>
+          </tr>
+        </thead>
+        <tbody id="tabel-riwayat-body">
+          <!-- Data riwayat dimasukkan lewat JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Tombol Aksi Dashboard -->
+    <div style="display: flex; gap: 8px; margin-top: 12px;">
+      <button onclick="kosongkanPendapatanDashboard()" class="btn-reset" style="padding: 8px; font-size: 11px; background: #e67e22;">🗑️ Kosongkan Pendapatan</button>
+      <button onclick="tutupDashboard()" class="btn-reset" style="padding: 8px; font-size: 11px; flex: 1;">Tutup</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL FORM CRUD MENU -->
-<div id="modal-menu" class="hidden" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; justify-content:center; align-items:center; z-index:99999;">
-  <div style="background:white; padding:20px; border-radius:15px; width:90%; max-width:400px; box-shadow:0 5px 15px rgba(0,0,0,0.3); max-height: 90vh; overflow-y: auto;">
-    <h3 id="modal-title" style="margin-bottom:15px;">Tambah Menu Baru</h3>
+<div id="modal-menu" class="hidden modal-overlay">
+  <div class="modal-content">
+    <h3 id="modal-title" style="margin-bottom:12px; font-size:16px;">Tambah Menu Baru</h3>
     <input type="hidden" id="edit-menu-id">
     
-    <label style="font-size:12px; font-weight:bold;">Nama Menu:</label>
-    <input type="text" id="input-nama" style="width:100%; padding:8px; margin:5px 0 12px; border:1px solid #ccc; border-radius:8px;">
+    <label class="form-label">Nama Menu:</label>
+    <input type="text" id="input-nama" class="form-input">
 
-    <label style="font-size:12px; font-weight:bold;">Harga (Rp):</label>
-    <input type="number" id="input-harga" style="width:100%; padding:8px; margin:5px 0 12px; border:1px solid #ccc; border-radius:8px;">
+    <label class="form-label">Harga (Rp):</label>
+    <input type="number" id="input-harga" class="form-input">
 
-    <label style="font-size:12px; font-weight:bold;">Stok:</label>
-    <input type="number" id="input-stok" style="width:100%; padding:8px; margin:5px 0 12px; border:1px solid #ccc; border-radius:8px;">
+    <label class="form-label">Stok:</label>
+    <input type="number" id="input-stok" class="form-input">
 
-    <label style="font-size:12px; font-weight:bold;">Pilih File Gambar:</label>
-    <input type="file" id="input-file-gambar" accept="image/*" style="width:100%; padding:6px; margin:5px 0 15px; border:1px solid #ccc; border-radius:8px; background:#f9f9f9;">
+    <label class="form-label">Pilih File Gambar:</label>
+    <input type="file" id="input-file-gambar" accept="image/*" class="form-input" style="padding:4px; background:#f9f9f9;">
 
-    <div style="display:flex; gap:10px;">
-      <button onclick="simpanMenu()" class="btn-main" style="padding:10px;">Simpan</button>
-      <button onclick="tutupFormModal()" class="btn-reset" style="padding:10px;">Batal</button>
+    <div style="display:flex; gap:10px; margin-top:10px;">
+      <button onclick="simpanMenu()" class="btn-main" style="padding:8px;">Simpan</button>
+      <button onclick="tutupFormModal()" class="btn-reset" style="padding:8px;">Batal</button>
     </div>
   </div>
 </div>
