@@ -43,6 +43,7 @@
 
   <!-- RINGKASAN BELANJA -->
   <div class="summary-box">
+    <div id="info-promo" style="font-size: 11px; color: #d9534f; font-weight: bold; margin-bottom: 4px;">🎉 Promo: Beli min. 10 item diskon 10%!</div>
     <h3>Total Tagihan</h3>
     <div id="total-harga" class="total-teks">Rp. 0</div>
     <div class="action-btns">
@@ -62,15 +63,60 @@
 
 </div>
 
+<!-- MODAL STRUK PEMBAYARAN -->
+<div id="modal-struk" class="hidden modal-overlay">
+  <div class="modal-content" style="max-width: 320px; font-family: 'Courier New', Courier, monospace;">
+    <div style="text-align: center; border-bottom: 2px dashed #333; padding-bottom: 10px; margin-bottom: 10px;">
+      <h3 style="font-size: 16px; margin: 0;">KASIR PINTAR</h3>
+      <p style="font-size: 10px; color: #666;">Struk Bukti Pembayaran Lunas</p>
+      <p id="struk-waktu" style="font-size: 10px; color: #666;"></p>
+    </div>
+    
+    <div style="font-size: 11px; margin-bottom: 8px;">
+      ID Trx: <b id="struk-id"></b>
+    </div>
+
+    <div style="border-bottom: 1px dashed #ccc; padding-bottom: 8px; margin-bottom: 8px; max-height: 150px; overflow-y: auto;">
+      <table style="width: 100%; font-size: 11px;" id="tabel-struk-item">
+        <!-- Item belanja dimasukkan via JS -->
+      </table>
+    </div>
+
+    <div style="font-size: 11px; display: flex; flex-direction: column; gap: 4px; border-bottom: 2px dashed #333; padding-bottom: 10px; margin-bottom: 10px;">
+      <div style="display: flex; justify-content: space-between;">
+        <span>Subtotal:</span>
+        <span id="struk-subtotal">Rp 0</span>
+      </div>
+      <div id="struk-diskon-row" style="display: flex; justify-content: space-between; color: #d9534f;" class="hidden">
+        <span>Diskon Promo (10%):</span>
+        <span id="struk-diskon">-Rp 0</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 13px; margin-top: 4px;">
+        <span>TOTAL:</span>
+        <span id="struk-total">Rp 0</span>
+      </div>
+    </div>
+
+    <div style="text-align: center; font-size: 10px; margin-bottom: 12px; color: #555;">
+      ~ TERIMA KASIH ~
+    </div>
+
+    <div style="display: flex; gap: 6px;">
+      <button onclick="bagikanStrukWA()" class="btn-main" style="padding: 8px; font-size: 11px; background: #25d366;">📤 Kirim WA</button>
+      <button onclick="tutupStruk()" class="btn-reset" style="padding: 8px; font-size: 11px;">Tutup</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL DASHBOARD LAPORAN PENJUALAN -->
 <div id="modal-dashboard" class="hidden modal-overlay">
-  <div class="modal-content" style="max-width: 500px;">
+  <div class="modal-content" style="max-width: 550px;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
       <h2 style="font-size:16px; color:#183b38; margin:0;">📊 Dashboard Laporan Penjualan</h2>
       <button onclick="tutupDashboard()" style="background:none; border:none; font-size:20px; cursor:pointer; font-weight:bold;">&times;</button>
     </div>
 
-    <!-- FILTER WAKTU LAPORAN & SORTIR TANGGAL -->
+    <!-- FILTER WAKTU LAPORAN -->
     <div style="margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
       <div style="display: flex; align-items: center; gap: 8px;">
         <label style="font-size: 11px; font-weight: bold; color: #555; width: 60px;">Filter:</label>
@@ -83,24 +129,37 @@
         </select>
       </div>
 
-      <!-- Input Tanggal Spesifik -->
       <div id="wrapper-input-tanggal" class="hidden" style="display: flex; align-items: center; gap: 8px;">
         <label style="font-size: 11px; font-weight: bold; color: #555; width: 60px;">Tanggal:</label>
         <input type="date" id="input-filter-tanggal" onchange="filterDataLaporan()" class="form-input" style="margin: 0; padding: 5px; font-size: 11px;">
       </div>
     </div>
 
-    <!-- Ringkasan Statistik -->
-    <div class="dashboard-stats">
+    <!-- STATISTIK LENGKAP -->
+    <div class="dashboard-stats-grid">
       <div class="stat-card">
-        <span style="font-size:11px; color:#71808a;">Total Pendapatan Lunas</span>
-        <h3 id="dash-total-pendapatan" style="font-size:15px; color:#079669; margin-top:4px;">Rp. 0</h3>
+        <span style="font-size:10px; color:#71808a;">Total Pendapatan</span>
+        <h4 id="dash-total-pendapatan" style="font-size:12px; color:#079669; margin-top:2px;">Rp. 0</h4>
       </div>
       <div class="stat-card">
-        <span style="font-size:11px; color:#71808a;">Transaksi Sukses</span>
-        <h3 id="dash-total-transaksi" style="font-size:15px; color:#2185e8; margin-top:4px;">0</h3>
+        <span style="font-size:10px; color:#71808a;">Total Modal (HPP)</span>
+        <h4 id="dash-total-modal" style="font-size:12px; color:#d9534f; margin-top:2px;">Rp. 0</h4>
+      </div>
+      <div class="stat-card">
+        <span style="font-size:10px; color:#71808a;">Keuntungan Bersih</span>
+        <h4 id="dash-keuntungan-bersih" style="font-size:12px; color:#2185e8; margin-top:2px;">Rp. 0</h4>
+      </div>
+      <div class="stat-card">
+        <span style="font-size:10px; color:#71808a;">Untung / Porsi (Rata²)</span>
+        <h4 id="dash-keuntungan-porsi" style="font-size:12px; color:#e67e22; margin-top:2px;">Rp. 0</h4>
+      </div>
+      <div class="stat-card" style="grid-column: span 2;">
+        <span style="font-size:10px; color:#71808a;">Margin Keuntungan</span>
+        <h4 id="dash-margin-keuntungan" style="font-size:12px; color:#8e44ad; margin-top:2px;">0%</h4>
       </div>
     </div>
+
+    <div style="display:none;"><h4 id="dash-total-transaksi">0</h4></div>
 
     <h3 style="font-size:13px; margin-bottom:6px;">Riwayat Transaksi Masuk</h3>
     <div class="table-container">
@@ -119,7 +178,6 @@
       </table>
     </div>
 
-    <!-- Tombol Aksi Dashboard -->
     <div style="display: flex; gap: 8px; margin-top: 12px;">
       <button onclick="kosongkanPendapatanDashboard()" class="btn-reset" style="padding: 8px; font-size: 11px; background: #e67e22;">🗑️ Kosongkan Pendapatan</button>
       <button onclick="tutupDashboard()" class="btn-reset" style="padding: 8px; font-size: 11px; flex: 1;">Tutup</button>
@@ -136,11 +194,14 @@
     <label class="form-label">Nama Menu:</label>
     <input type="text" id="input-nama" class="form-input">
 
-    <label class="form-label">Harga (Rp):</label>
-    <input type="number" id="input-harga" class="form-input">
+    <label class="form-label">Harga Jual (Rp):</label>
+    <input type="number" id="input-harga" class="form-input" inputmode="numeric">
+
+    <label class="form-label">Modal / HPP (Rp):</label>
+    <input type="number" id="input-modal" class="form-input" inputmode="numeric" placeholder="Contoh: 3000">
 
     <label class="form-label">Stok:</label>
-    <input type="number" id="input-stok" class="form-input">
+    <input type="number" id="input-stok" class="form-input" inputmode="numeric">
 
     <label class="form-label">Pilih File Gambar:</label>
     <input type="file" id="input-file-gambar" accept="image/*" class="form-input" style="padding:4px; background:#f9f9f9;">
