@@ -28,7 +28,7 @@ html, body {
 }
 
 /* =====================================
-   2. CONTAINER UTAMA
+   2. CONTAINER UTAMA (BISA DISCROLL)
 ===================================== */
 .container {
   width: 100%;
@@ -40,7 +40,8 @@ html, body {
   box-shadow: 0 10px 35px rgba(31,65,75,0.09);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .app-header {
@@ -153,16 +154,9 @@ h1 {
 .menu-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
   gap: 10px;
   width: 100%;
-  flex: 1 1 0;
-  height: 0;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 2px;
-  margin-bottom: 10px;
-  scrollbar-width: thin;
+  margin-bottom: 12px;
 }
 
 .menu-card {
@@ -214,6 +208,7 @@ h1 {
   border-radius: 16px;
   padding: 10px;
   text-align: center;
+  margin-top: auto;
 }
 
 .summary-box h3 {
@@ -349,14 +344,13 @@ th {
   top: 0;
 }
 
-#qr-section {
-  width: 100%;
-  flex-shrink: 0;
-  margin-top: 10px;
-  padding: 10px 6px;
-  border-top: 1px dashed #d8e4e0;
-  text-align: center;
-  overflow-y: auto;
+#tabel-riwayat-body tr {
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+#tabel-riwayat-body tr:hover {
+  background: #f0f7f4;
 }
 
 .hidden {
