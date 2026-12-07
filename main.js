@@ -1,3 +1,4 @@
+
 /* ==========================================
    1. IMPORT FIREBASE DAN FIRESTORE
 ========================================== */
@@ -20,12 +21,12 @@ import QRCode from "https://esm.sh/qrcode@1.5.3";
    2. FIREBASE 1 (CRUD MENU & LAPORAN)
 ========================================== */
 const firebaseConfigMenu = {
-  apiKey: "AIzaSyA9Y7W9t_3MFRj4oRybnr8MuUU8IiVC1b0",
-  authDomain: "rpl2528-720aa.firebaseapp.com",
-  projectId: "rpl2528-720aa",
-  storageBucket: "rpl2528-720aa.firebasestorage.app",
-  messagingSenderId: "715967831691",
-  appId: "1:715967831691:web:475f2e70041657c2bd3e8e"
+  apiKey: "AIzaSyAJvKS1TM2nO_hmCOKaCbcJItgabjFwH3Y",
+  authDomain: "rpl2026-bac5f.firebaseapp.com",
+  projectId: "rpl2026-bac5f",
+  storageBucket: "rpl2026-bac5f.firebasestorage.app",
+  messagingSenderId: "13231433106",
+  appId: "1:13231433106:web:5e4b25fd2395c9994c0d4b"
 };
 
 /* ==========================================
@@ -510,6 +511,7 @@ window.resetKeranjang = function() {
 /* ==========================================
    13. FORM TAMBAH & EDIT MENU
 ========================================== */
+
 window.bukaFormTambah = function() {
   document.getElementById("modal-title").innerText = "Tambah Menu Baru";
   document.getElementById("edit-menu-id").value = "";
@@ -525,11 +527,14 @@ window.bukaFormTambah = function() {
 window.bukaFormEdit = async function(id) {
   try {
     const snap = await getDoc(doc(dbMenu, "menu", id));
+
     if (!snap.exists()) {
       alert("Menu tidak ditemukan.");
       return;
     }
+
     const item = snap.data();
+
     document.getElementById("modal-title").innerText = "Edit Menu";
     document.getElementById("edit-menu-id").value = id;
     document.getElementById("input-nama").value = item.nama || "";
@@ -537,8 +542,11 @@ window.bukaFormEdit = async function(id) {
     document.getElementById("input-modal").value = item.modal || "";
     document.getElementById("input-stok").value = item.stok || "";
     document.getElementById("input-file-gambar").value = "";
+
     gambarBase64Sementara = item.gambar || "";
+
     document.getElementById("modal-menu").classList.remove("hidden");
+
   } catch (error) {
     console.error("Gagal membuka menu:", error);
     alert("Gagal membuka data menu.");
@@ -556,42 +564,82 @@ window.simpanMenu = async function() {
   const modal = Number(document.getElementById("input-modal").value) || 0;
   const stokInput = document.getElementById("input-stok").value;
   const stok = Number(stokInput);
-  const gambar = gambarBase64Sementara || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400";
 
-  if (!nama || !Number.isFinite(harga) || harga <= 0 || stokInput === "" || !Number.isFinite(stok) || stok < 0) {
+  const gambar = gambarBase64Sementara ||
+    "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400";
+
+  if (
+    !nama ||
+    !Number.isFinite(harga) ||
+    harga <= 0 ||
+    stokInput === "" ||
+    !Number.isFinite(stok) ||
+    stok < 0
+  ) {
     alert("Mohon isi nama, harga jual, dan stok dengan benar!");
     return;
   }
 
   try {
+    let idMenu = id;
+
     if (id) {
-      await updateDoc(doc(dbMenu, "menu", id), { nama, harga, modal, stok, gambar });
+      await updateDoc(doc(dbMenu, "menu", id), {
+        nama,
+        harga,
+        modal,
+        stok,
+        gambar
+      });
     } else {
-      const newId = "MENU-" + Date.now();
-      await setDoc(doc(dbMenu, "menu", newId), { nama, harga, modal, stok, gambar });
+      idMenu = "MENU-" + Date.now();
+
+      await setDoc(doc(dbMenu, "menu", idMenu), {
+        nama,
+        harga,
+        modal,
+        stok,
+        gambar
+      });
     }
+
+    // Memastikan data benar-benar tersimpan di Firestore
+    const cekData = await getDoc(doc(dbMenu, "menu", idMenu));
+
+    if (!cekData.exists()) {
+      throw new Error("Data menu belum ditemukan di Firebase.");
+    }
+
     tutupFormModal();
+    alert("Menu berhasil disimpan ke Firebase!");
+
   } catch (error) {
     console.error("Gagal menyimpan menu:", error);
-    alert("Terjadi kesalahan saat menyimpan menu.");
+    alert("Gagal menyimpan menu: " + error.message);
   }
 };
 
 window.hapusMenu = async function(id) {
   if (!confirm("Apakah Anda yakin ingin menghapus menu ini?")) return;
+
   try {
     await deleteDoc(doc(dbMenu, "menu", id));
+    alert("Menu berhasil dihapus.");
+
   } catch (error) {
     console.error("Gagal menghapus menu:", error);
-    alert("Gagal menghapus menu.");
+    alert("Gagal menghapus menu: " + error.message);
   }
 };
+
 
 /* ==========================================
    14. QR CODE & PEMBAYARAN KASIR
 ========================================== */
+
 window.buatTransaksiQR = async function() {
   if (transaksiSedangDibuat) return;
+
   if (totalHarga <= 0 || keranjangBelanja.length === 0) {
     alert("Keranjang masih kosong.");
     return;
@@ -599,6 +647,7 @@ window.buatTransaksiQR = async function() {
 
   aktifkanSuara();
   transaksiSedangDibuat = true;
+
   const tombolBayar = document.getElementById("btn-bayar");
   tombolBayar.disabled = true;
 
@@ -611,7 +660,10 @@ window.buatTransaksiQR = async function() {
 
   const totalBaru = totalHarga;
   const modalBaru = totalModalTrx;
-  const idBaru = "TRX-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+
+  const idBaru = "TRX-" + Date.now() + "-" +
+    Math.floor(Math.random() * 1000);
+
   trxIdSekarang = idBaru;
 
   if (unsubscribeListener) {
@@ -621,12 +673,19 @@ window.buatTransaksiQR = async function() {
 
   document.getElementById("tx-id-display").innerText = idBaru;
   document.getElementById("qr-section").classList.remove("hidden");
-  document.getElementById("status-box").className = "status-box status-pending";
-  document.getElementById("status-teks").innerText = "Menunggu pembayaran...";
+  document.getElementById("status-box").className =
+    "status-box status-pending";
+  document.getElementById("status-teks").innerText =
+    "Menunggu pembayaran...";
   document.getElementById("qr-canvas").style.opacity = "1";
 
   try {
-    await QRCode.toCanvas(document.getElementById("qr-canvas"), idBaru, { width: 140, margin: 1 });
+    await QRCode.toCanvas(
+      document.getElementById("qr-canvas"),
+      idBaru,
+      { width: 140, margin: 1 }
+    );
+
     await setDoc(doc(dbKasir, "transaksi", idBaru), {
       total: totalBaru,
       modal: modalBaru,
@@ -634,11 +693,14 @@ window.buatTransaksiQR = async function() {
       status: "takterbayar",
       waktuBuat: Date.now()
     });
+
     listenStatusPembayaran(idBaru);
+
   } catch (error) {
     console.error("Gagal membuat transaksi QR:", error);
-    alert("Gagal membuat transaksi QR.");
+    alert("Gagal membuat transaksi QR: " + error.message);
     tombolBayar.disabled = keranjangBelanja.length === 0;
+
   } finally {
     transaksiSedangDibuat = false;
   }
@@ -646,37 +708,48 @@ window.buatTransaksiQR = async function() {
 
 function listenStatusPembayaran(trxId) {
   const refTrx = doc(dbKasir, "transaksi", trxId);
-  unsubscribeListener = onSnapshot(refTrx, async docSnapshot => {
-    if (!docSnapshot.exists()) return;
-    const dataTransaksi = docSnapshot.data();
 
-    if (dataTransaksi.status === "terbayar" && !transaksiDiproses.has(trxId)) {
-      if (unsubscribeListener) {
-        unsubscribeListener();
-        unsubscribeListener = null;
+  unsubscribeListener = onSnapshot(
+    refTrx,
+    async docSnapshot => {
+      if (!docSnapshot.exists()) return;
+
+      const dataTransaksi = docSnapshot.data();
+
+      if (
+        dataTransaksi.status === "terbayar" &&
+        !transaksiDiproses.has(trxId)
+      ) {
+        if (unsubscribeListener) {
+          unsubscribeListener();
+          unsubscribeListener = null;
+        }
+
+        // QR LANGSUNG HILANG
+        document.getElementById("qr-section").classList.add("hidden");
+
+        // PROSES PEMBAYARAN
+        await notifikasiPembayaran(
+          dataTransaksi.total,
+          dataTransaksi.modal || 0,
+          trxId,
+          dataTransaksi.items || []
+        );
       }
-
-      document.getElementById("status-box").className = "status-box status-success";
-      document.getElementById("status-teks").innerText = "🥳 LUNAS";
-      document.getElementById("qr-canvas").style.opacity = "0.2";
-
-      await notifikasiPembayaran(
-        dataTransaksi.total,
-        dataTransaksi.modal || 0,
-        trxId,
-        dataTransaksi.items || []
-      );
+    },
+    error => {
+      console.error("Gagal memantau pembayaran:", error);
     }
-  }, error => {
-    console.error("Gagal memantau pembayaran:", error);
-  });
+  );
 }
 
 /* ==========================================
    15. STRUK & BAGIKAN KE WHATSAPP
 ========================================== */
+
 function tampilkanStruk(idTrx, totalFinal, daftarItem) {
   const waktuSekarang = new Date().toLocaleString("id-ID");
+
   document.getElementById("struk-id").innerText = idTrx;
   document.getElementById("struk-waktu").innerText = waktuSekarang;
 
@@ -684,29 +757,41 @@ function tampilkanStruk(idTrx, totalFinal, daftarItem) {
   tabelItem.innerHTML = "";
 
   let subtotal = 0;
+
   daftarItem.forEach(item => {
     subtotal += Number(item.harga || 0);
+
     const tr = document.createElement("tr");
+
     tr.innerHTML = `
       <td>${escapeHTML(item.nama)}</td>
-      <td style="text-align: right;">Rp ${Number(item.harga).toLocaleString("id-ID")}</td>
+      <td style="text-align:right;">
+        Rp ${Number(item.harga).toLocaleString("id-ID")}
+      </td>
     `;
+
     tabelItem.appendChild(tr);
   });
 
-  document.getElementById("struk-subtotal").innerText = `Rp ${subtotal.toLocaleString("id-ID")}`;
+  document.getElementById("struk-subtotal").innerText =
+    `Rp ${subtotal.toLocaleString("id-ID")}`;
+
   const diskonRow = document.getElementById("struk-diskon-row");
   let nominalDiskon = 0;
 
   if (daftarItem.length >= 10) {
     nominalDiskon = subtotal * 0.10;
     diskonRow.classList.remove("hidden");
-    document.getElementById("struk-diskon").innerText = `-Rp ${nominalDiskon.toLocaleString("id-ID")}`;
+
+    document.getElementById("struk-diskon").innerText =
+      `-Rp ${nominalDiskon.toLocaleString("id-ID")}`;
+
   } else {
     diskonRow.classList.add("hidden");
   }
 
-  document.getElementById("struk-total").innerText = `Rp ${Number(totalFinal).toLocaleString("id-ID")}`;
+  document.getElementById("struk-total").innerText =
+    `Rp ${Number(totalFinal).toLocaleString("id-ID")}`;
 
   dataStrukTerakhir = {
     idTrx,
@@ -724,26 +809,39 @@ window.bagikanStrukWA = function() {
   if (!dataStrukTerakhir) return;
 
   let pesan = `*=== STRUK KASIR PINTAR ===*\n`;
+
   pesan += `ID Trx : ${dataStrukTerakhir.idTrx}\n`;
   pesan += `Waktu  : ${dataStrukTerakhir.waktu}\n`;
   pesan += `--------------------------\n`;
 
   dataStrukTerakhir.items.forEach(item => {
-    pesan += `• ${item.nama} : Rp ${Number(item.harga).toLocaleString("id-ID")}\n`;
+    pesan += `• ${item.nama} : Rp ${
+      Number(item.harga).toLocaleString("id-ID")
+    }\n`;
   });
 
   pesan += `--------------------------\n`;
-  pesan += `Subtotal : Rp ${dataStrukTerakhir.subtotal.toLocaleString("id-ID")}\n`;
+
+  pesan += `Subtotal : Rp ${
+    dataStrukTerakhir.subtotal.toLocaleString("id-ID")
+  }\n`;
 
   if (dataStrukTerakhir.diskon > 0) {
-    pesan += `Diskon (10%) : -Rp ${dataStrukTerakhir.diskon.toLocaleString("id-ID")}\n`;
+    pesan += `Diskon (10%) : -Rp ${
+      dataStrukTerakhir.diskon.toLocaleString("id-ID")
+    }\n`;
   }
 
-  pesan += `*TOTAL LUNAS : Rp ${dataStrukTerakhir.total.toLocaleString("id-ID")}*\n`;
+  pesan += `*TOTAL LUNAS : Rp ${
+    dataStrukTerakhir.total.toLocaleString("id-ID")
+  }*\n`;
+
   pesan += `--------------------------\n`;
   pesan += `_Terima kasih telah berbelanja!_`;
 
-  const urlWA = `https://api.whatsapp.com/send?text=${encodeURIComponent(pesan)}`;
+  const urlWA =
+    `https://api.whatsapp.com/send?text=${encodeURIComponent(pesan)}`;
+
   window.open(urlWA, "_blank");
 };
 
@@ -751,18 +849,22 @@ window.tutupStruk = function() {
   document.getElementById("modal-struk").classList.add("hidden");
 };
 
+
 /* ==========================================
    16. INISIALISASI DOM
 ========================================== */
+
 document.addEventListener("DOMContentLoaded", () => {
   muatSaldoKasir();
   muatMenuRealtime();
   hitungTotalHarga();
 
   const inputFile = document.getElementById("input-file-gambar");
+
   if (inputFile) {
     inputFile.addEventListener("change", function(event) {
       const file = event.target.files[0];
+
       if (!file) return;
 
       if (!file.type.startsWith("image/")) {
@@ -772,12 +874,15 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const reader = new FileReader();
+
       reader.onload = function(e) {
         gambarBase64Sementara = e.target.result;
       };
+
       reader.onerror = function() {
         alert("Gagal membaca gambar.");
       };
+
       reader.readAsDataURL(file);
     });
   }
